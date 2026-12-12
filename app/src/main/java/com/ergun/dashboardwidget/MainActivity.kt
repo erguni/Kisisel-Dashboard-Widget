@@ -18,6 +18,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -172,6 +173,23 @@ class MainActivity : ComponentActivity() {
         }
         appearance.addView(paletteOptions)
 
+        appearance.addView(text("Yazı renk şeması", 14, Color.rgb(45, 54, 68), true, dp(16)))
+        appearance.addView(optionGroup(
+            listOf(
+                "Otomatik" to WidgetTextColors.SCHEME_AUTO,
+                "Mavi" to WidgetTextColors.SCHEME_BLUE,
+                "Yeşil" to WidgetTextColors.SCHEME_GREEN,
+                "Mor" to WidgetTextColors.SCHEME_PURPLE,
+                "Turuncu" to WidgetTextColors.SCHEME_ORANGE
+            ),
+            preferences.getString(WidgetSettings.KEY_TEXT_SCHEME, WidgetTextColors.SCHEME_AUTO)
+                ?: WidgetTextColors.SCHEME_AUTO,
+            orientation = RadioGroup.VERTICAL
+        ) {
+            preferences.edit().putString(WidgetSettings.KEY_TEXT_SCHEME, it).apply()
+            refreshAllWidgets()
+        })
+
         appearance.addView(text("Widget teması", 14, Color.rgb(45, 54, 68), true, dp(16)))
         appearance.addView(optionGroup(
             listOf("Açık" to "light", "Koyu" to "dark"),
@@ -197,6 +215,34 @@ class MainActivity : ComponentActivity() {
             "Cam efekti, ana ekranı hafifçe gösteren yarı saydam bir yüzey kullanır.",
             12, Color.rgb(104, 113, 127), false, dp(4)
         ))
+
+        val widgetParts = section(
+            content,
+            "Widget bölümleri",
+            "İhtiyacın olmayan alanları gizleyerek widget'ı sadeleştir."
+        )
+        listOf(
+            "Pil seviyesi" to WidgetSettings.KEY_SHOW_BATTERY,
+            "Depolama" to WidgetSettings.KEY_SHOW_STORAGE,
+            "RAM" to WidgetSettings.KEY_SHOW_RAM,
+            "Cihaz sıcaklığı" to WidgetSettings.KEY_SHOW_TEMPERATURE,
+            "Hava durumu" to WidgetSettings.KEY_SHOW_WEATHER,
+            "Takvim" to WidgetSettings.KEY_SHOW_CALENDAR,
+            "Saat ve tarih" to WidgetSettings.KEY_SHOW_CLOCK,
+            "WhatsApp bildirimleri" to WidgetSettings.KEY_SHOW_WHATSAPP,
+            "Yaklaşan etkinlikler" to WidgetSettings.KEY_SHOW_EVENTS
+        ).forEach { (label, key) ->
+            addWidgetVisibilityOption(widgetParts, label, key)
+        }
+
+        val clockSettings = section(content, "Saat biçimi", "Widget saatinin gösterim biçimini seç.")
+        clockSettings.addView(optionGroup(
+            listOf("Cihaz ayarı" to "system", "24 saat" to "24h", "12 saat" to "12h"),
+            preferences.getString(WidgetSettings.KEY_CLOCK_FORMAT, "system") ?: "system"
+        ) {
+            preferences.edit().putString(WidgetSettings.KEY_CLOCK_FORMAT, it).apply()
+            refreshAllWidgets()
+        })
 
         val access = section(content, "Widget verileri", "WhatsApp mesajları cihazında saklanır; başka bir yere gönderilmez.")
         notificationStatus = text("", 14, Color.rgb(65, 74, 88), false)
@@ -346,9 +392,14 @@ class MainActivity : ComponentActivity() {
         return card
     }
 
-    private fun optionGroup(options: List<Pair<String, String>>, selected: String, onSelected: (String) -> Unit): RadioGroup {
+    private fun optionGroup(
+        options: List<Pair<String, String>>,
+        selected: String,
+        orientation: Int = RadioGroup.HORIZONTAL,
+        onSelected: (String) -> Unit
+    ): RadioGroup {
         return RadioGroup(this).apply {
-            orientation = RadioGroup.HORIZONTAL
+            this.orientation = orientation
             options.forEach { (label, value) ->
                 val radio = RadioButton(this@MainActivity).apply {
                     id = View.generateViewId()
@@ -359,6 +410,17 @@ class MainActivity : ComponentActivity() {
                 addView(radio)
             }
         }
+    }
+
+    private fun addWidgetVisibilityOption(parent: LinearLayout, label: String, key: String) {
+        parent.addView(CheckBox(this).apply {
+            text = label
+            isChecked = preferences.getBoolean(key, true)
+            setOnCheckedChangeListener { _, checked ->
+                preferences.edit().putBoolean(key, checked).apply()
+                refreshAllWidgets()
+            }
+        })
     }
 
     private fun renderPaletteOptions() {

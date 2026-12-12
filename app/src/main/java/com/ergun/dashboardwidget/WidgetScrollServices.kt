@@ -55,8 +55,11 @@ class WhatsAppListFactory(private val context: Context) : RemoteViewsService.Rem
         val views = RemoteViews(context.packageName, R.layout.item_whatsapp_row)
         val isDark = context.getSharedPreferences("wa_widget_prefs", Context.MODE_PRIVATE)
             .getString("widget_theme", "light") == "dark"
-        val primaryColor = if (isDark) Color.rgb(244, 244, 244) else Color.rgb(17, 17, 17)
-        val secondaryColor = if (isDark) Color.rgb(209, 209, 209) else Color.rgb(51, 51, 51)
+        val scheme = context.getSharedPreferences("wa_widget_prefs", Context.MODE_PRIVATE)
+            .getString(WidgetSettings.KEY_TEXT_SCHEME, WidgetTextColors.SCHEME_AUTO)
+            ?: WidgetTextColors.SCHEME_AUTO
+        val primaryColor = WidgetTextColors.primary(isDark, scheme)
+        val secondaryColor = WidgetTextColors.secondary(isDark, scheme)
         views.setTextColor(R.id.tv_wa_sender, primaryColor)
         views.setTextColor(R.id.tv_wa_msg, secondaryColor)
         views.setTextColor(R.id.tv_wa_time, secondaryColor)
@@ -132,8 +135,10 @@ class EventsListFactory(private val context: Context) : RemoteViewsService.Remot
         val views = RemoteViews(context.packageName, R.layout.item_event_row)
         val prefs = context.getSharedPreferences("wa_widget_prefs", Context.MODE_PRIVATE)
         val isDark = prefs.getString("widget_theme", "light") == "dark"
-        val primaryColor = if (isDark) Color.rgb(244, 244, 244) else Color.rgb(17, 17, 17)
-        val secondaryColor = if (isDark) Color.rgb(209, 209, 209) else Color.rgb(68, 68, 68)
+        val scheme = prefs.getString(WidgetSettings.KEY_TEXT_SCHEME, WidgetTextColors.SCHEME_AUTO)
+            ?: WidgetTextColors.SCHEME_AUTO
+        val primaryColor = WidgetTextColors.primary(isDark, scheme)
+        val secondaryColor = WidgetTextColors.secondary(isDark, scheme)
         val accentColor = when (prefs.getString("widget_accent", "blue")) {
             "green" -> Color.rgb(0, 168, 89)
             "purple" -> Color.rgb(124, 77, 255)

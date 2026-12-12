@@ -95,14 +95,16 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             views.setTextViewTextSize(R.id.tv_events_header, android.util.TypedValue.COMPLEX_UNIT_SP, sp(12f))
             val isDark = prefs.getString("widget_theme", "light") == "dark"
             val isRounded = prefs.getString("widget_shape", "rounded") == "rounded"
+            val textScheme = prefs.getString(WidgetSettings.KEY_TEXT_SCHEME, WidgetTextColors.SCHEME_AUTO)
+                ?: WidgetTextColors.SCHEME_AUTO
             val accentColor = when (prefs.getString("widget_accent", "blue")) {
                 "green" -> Color.rgb(0, 168, 89)
                 "purple" -> Color.rgb(124, 77, 255)
                 "orange" -> Color.rgb(239, 108, 0)
                 else -> Color.rgb(41, 98, 255)
             }
-            val primaryTextColor = if (isDark) Color.rgb(244, 244, 244) else Color.rgb(17, 17, 17)
-            val secondaryTextColor = if (isDark) Color.rgb(209, 209, 209) else Color.rgb(51, 51, 51)
+            val primaryTextColor = WidgetTextColors.primary(isDark, textScheme)
+            val secondaryTextColor = WidgetTextColors.secondary(isDark, textScheme)
             when (prefs.getString("widget_background", "normal")) {
                 "transparent" -> views.setInt(R.id.widget_root, "setBackgroundColor", Color.TRANSPARENT)
                 "glass" -> {
@@ -134,6 +136,61 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             listOf(R.id.tv_month_title, R.id.tc_date, R.id.tv_events_header).forEach {
                 views.setTextColor(it, accentColor)
             }
+
+            views.setViewVisibility(
+                R.id.top_battery_bar,
+                if (prefs.getBoolean(WidgetSettings.KEY_SHOW_BATTERY, true)) android.view.View.VISIBLE
+                else android.view.View.GONE
+            )
+            listOf(
+                R.id.storage_cell to WidgetSettings.KEY_SHOW_STORAGE,
+                R.id.ram_cell to WidgetSettings.KEY_SHOW_RAM,
+                R.id.temp_cell to WidgetSettings.KEY_SHOW_TEMPERATURE,
+                R.id.box_weather to WidgetSettings.KEY_SHOW_WEATHER
+            ).forEach { (viewId, key) ->
+                views.setViewVisibility(
+                    viewId,
+                    if (prefs.getBoolean(key, true)) android.view.View.VISIBLE else android.view.View.GONE
+                )
+            }
+            val hasTopStats = listOf(
+                WidgetSettings.KEY_SHOW_STORAGE,
+                WidgetSettings.KEY_SHOW_RAM,
+                WidgetSettings.KEY_SHOW_TEMPERATURE,
+                WidgetSettings.KEY_SHOW_WEATHER
+            ).any { prefs.getBoolean(it, true) }
+            views.setViewVisibility(
+                R.id.top_stats_bar,
+                if (hasTopStats) android.view.View.VISIBLE else android.view.View.GONE
+            )
+            views.setViewVisibility(
+                R.id.box_calendar,
+                if (prefs.getBoolean(WidgetSettings.KEY_SHOW_CALENDAR, true)) android.view.View.VISIBLE
+                else android.view.View.GONE
+            )
+            views.setViewVisibility(
+                R.id.box_clock,
+                if (prefs.getBoolean(WidgetSettings.KEY_SHOW_CLOCK, true)) android.view.View.VISIBLE
+                else android.view.View.GONE
+            )
+            views.setViewVisibility(
+                R.id.lv_whatsapp,
+                if (prefs.getBoolean(WidgetSettings.KEY_SHOW_WHATSAPP, true)) android.view.View.VISIBLE
+                else android.view.View.GONE
+            )
+            views.setViewVisibility(
+                R.id.events_column,
+                if (prefs.getBoolean(WidgetSettings.KEY_SHOW_EVENTS, true)) android.view.View.VISIBLE
+                else android.view.View.GONE
+            )
+            val clockFormat = prefs.getString(WidgetSettings.KEY_CLOCK_FORMAT, "system") ?: "system"
+            val (clock24, clock12) = when (clockFormat) {
+                "24h" -> "HH:mm" to "HH:mm"
+                "12h" -> "h:mm a" to "h:mm a"
+                else -> "HH:mm" to "h:mm a"
+            }
+            views.setCharSequence(R.id.tc_clock, "setFormat24Hour", clock24)
+            views.setCharSequence(R.id.tc_clock, "setFormat12Hour", clock12)
 
             // 1. Depolama, RAM, Batarya, Hava Durumu
             val stat = StatFs(Environment.getDataDirectory().path)
