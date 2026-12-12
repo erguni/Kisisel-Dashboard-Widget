@@ -4,6 +4,12 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <package android:name="com.sec.android.app.clockpackage" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:label="Kişisel Dashboard"
@@ -23,6 +29,7 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.ergun.dashboardwidget.ACTION_OPEN_EVENT" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -37,6 +44,16 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".WhatsAppListService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <service
+            android:name=".EventsListService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
 
     </application>
 </manifest>
