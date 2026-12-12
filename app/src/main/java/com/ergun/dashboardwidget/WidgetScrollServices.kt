@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.provider.CalendarContract
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
@@ -52,6 +53,13 @@ class WhatsAppListFactory(private val context: Context) : RemoteViewsService.Rem
 
     override fun getViewAt(position: Int): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.item_whatsapp_row)
+        val isDark = context.getSharedPreferences("wa_widget_prefs", Context.MODE_PRIVATE)
+            .getString("widget_theme", "light") == "dark"
+        val primaryColor = if (isDark) Color.rgb(244, 244, 244) else Color.rgb(17, 17, 17)
+        val secondaryColor = if (isDark) Color.rgb(209, 209, 209) else Color.rgb(51, 51, 51)
+        views.setTextColor(R.id.tv_wa_sender, primaryColor)
+        views.setTextColor(R.id.tv_wa_msg, secondaryColor)
+        views.setTextColor(R.id.tv_wa_time, secondaryColor)
         if (position < items.size) {
             val item = items[position]
             views.setTextViewText(R.id.tv_wa_sender, item.sender)
@@ -122,6 +130,19 @@ class EventsListFactory(private val context: Context) : RemoteViewsService.Remot
 
     override fun getViewAt(position: Int): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.item_event_row)
+        val prefs = context.getSharedPreferences("wa_widget_prefs", Context.MODE_PRIVATE)
+        val isDark = prefs.getString("widget_theme", "light") == "dark"
+        val primaryColor = if (isDark) Color.rgb(244, 244, 244) else Color.rgb(17, 17, 17)
+        val secondaryColor = if (isDark) Color.rgb(209, 209, 209) else Color.rgb(68, 68, 68)
+        val accentColor = when (prefs.getString("widget_accent", "blue")) {
+            "green" -> Color.rgb(0, 168, 89)
+            "purple" -> Color.rgb(124, 77, 255)
+            "orange" -> Color.rgb(239, 108, 0)
+            else -> Color.rgb(41, 98, 255)
+        }
+        views.setTextColor(R.id.tv_event_title, primaryColor)
+        views.setTextColor(R.id.tv_event_time, secondaryColor)
+        views.setInt(R.id.tv_event_accent, "setBackgroundColor", accentColor)
         if (position < items.size) {
             val item = items[position]
             views.setTextViewText(R.id.tv_event_title, item.title)

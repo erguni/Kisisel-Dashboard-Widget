@@ -14,45 +14,88 @@ import java.util.Locale
 
 class WhatsAppNotificationListener : NotificationListenerService() {
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        activeNotifications
+            ?.filter { it.packageName == WHATSAPP_PACKAGE || it.packageName == WHATSAPP_BUSINESS_PACKAGE }
+            ?.forEach(::saveNotification)
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        val pkg = sbn?.packageName ?: return
-        if (pkg != "com.whatsapp" && pkg != "com.whatsapp.w4b") return
+        saveNotification(sbn)
+    }
+
+    private fun saveNotification(sbn: StatusBarNotification?) {
+        if (sbn == null || (sbn.packageName != WHATSAPP_PACKAGE &&
+                    sbn.packageName != WHATSAPP_BUSINESS_PACKAGE)
+        ) return
+        if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
 
         val extras = sbn.notification.extras
-        val title = extras.getString(Notification.EXTRA_TITLE) ?: return
-        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: return
+        val fallbackTitle = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            ?.takeIf { it.isNotBlank() }
+            ?: extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+                ?.takeIf { it.isNotBlank() }
+            ?: "WhatsApp"
 
-        if (text.contains("yeni mesaj", ignoreCase = true) || title == "WhatsApp") return
+        val messagingStyle = Notification.MessagingStyle
+            .extractMessagingStyleFromNotification(sbn.notification)
+        val latestMessage = messagingStyle?.messages
+            ?.lastOrNull { !it.text.isNullOrBlank() }
+        val sender = latestMessage?.sender?.toString()
+            ?.takeIf { it.isNotBlank() }
+            ?: fallbackTitle
+        val message = latestMessage?.text?.toString()
+            ?.takeIf { it.isNotBlank() }
+            ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+                ?.takeIf { it.isNotBlank() }
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+                ?.takeIf { it.isNotBlank() }
+            ?: extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+                ?.lastOrNull()?.toString()?.takeIf { it.isNotBlank() }
+            ?: return
 
-        val timeStr = SimpleDateFormat("HH:mm", Locale("tr")).format(Date(sbn.postTime))
-        val prefs = getSharedPreferences("wa_widget_prefs", Context.MODE_PRIVATE)
+        if (isNotificationSummary(message)) return
 
-        val oldArr = try {
-            JSONArray(prefs.getString("wa_history_json", "[]") ?: "[]")
-        } catch (_: Exception) {
+        val messageTime = latestMessage?.timestamp?.takeIf { it > 0L } ?: sbn.postTime
+        val timestamp = SimpleDateFormat("HH:mm", Locale("tr")).format(Date(messageTime))
+        val entryId = "${sbn.key}:$messageTime:$sender:$message"
+        val preferences = getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        val existing = try {
+            JSONArray(preferences.getString(HISTORY_KEY, "[]") ?: "[]")
+        } catch (exception: org.json.JSONException) {
             JSONArray()
         }
+        if ((0 until existing.length()).any { existing.optJSONObject(it)?.optString("id") == entryId }) return
 
-        val newArr = JSONArray()
-        val newObj = JSONObject().apply {
-            put("sender", title)
-            put("msg", text)
-            put("time", timeStr)
+        val updated = JSONArray().put(JSONObject().apply {
+            put("id", entryId)
+            put("sender", sender)
+            put("msg", message)
+            put("time", timestamp)
+        })
+        for (index in 0 until minOf(existing.length(), MAX_MESSAGES - 1)) {
+            existing.optJSONObject(index)?.let { updated.put(it) }
         }
-        newArr.put(newObj)
-
-        // Son 15 mesajı koru
-        val limit = minOf(oldArr.length(), 14)
-        for (i in 0 until limit) {
-            newArr.put(oldArr.getJSONObject(i))
-        }
-
-        prefs.edit().putString("wa_history_json", newArr.toString()).apply()
+        preferences.edit().putString(HISTORY_KEY, updated.toString()).apply()
 
         val manager = AppWidgetManager.getInstance(applicationContext)
         val ids = manager.getAppWidgetIds(
             ComponentName(applicationContext, DashboardWidgetProvider::class.java)
         )
-        manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_whatsapp)
+        if (ids.isNotEmpty()) manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_whatsapp)
+    }
+
+    private fun isNotificationSummary(text: String): Boolean =
+        text.trim().matches(
+            Regex("""(?i)^\d+\s+(new\s+)?(messages?|yeni mesaj|yeni mesajınız|mesajlar?)$""")
+        )
+
+    companion object {
+        private const val PREFERENCES_NAME = "wa_widget_prefs"
+        private const val HISTORY_KEY = "wa_history_json"
+        private const val MAX_MESSAGES = 15
+        private const val WHATSAPP_PACKAGE = "com.whatsapp"
+        private const val WHATSAPP_BUSINESS_PACKAGE = "com.whatsapp.w4b"
     }
 }

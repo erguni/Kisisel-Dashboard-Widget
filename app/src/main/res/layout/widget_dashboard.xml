@@ -3,7 +3,7 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#CCECEEE9"
+    android:background="@drawable/widget_background_rounded_light"
     android:orientation="vertical"
     android:padding="10dp">
 
@@ -50,6 +50,7 @@
                 android:textSize="17sp"
                 android:textStyle="bold" />
             <TextView
+                android:id="@+id/tv_storage_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Depolama"
@@ -72,6 +73,7 @@
                 android:textSize="17sp"
                 android:textStyle="bold" />
             <TextView
+                android:id="@+id/tv_ram_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="RAM"
@@ -94,6 +96,7 @@
                 android:textSize="17sp"
                 android:textStyle="bold" />
             <TextView
+                android:id="@+id/tv_temp_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Sıcaklık"

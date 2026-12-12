@@ -3,10 +3,23 @@ package com.ergun.dashboardwidget
 import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -14,18 +27,13 @@ import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
+    private val preferences by lazy { getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE) }
+    private lateinit var notificationStatus: TextView
+    private lateinit var calendarStatus: TextView
+    private lateinit var paletteOptions: LinearLayout
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALENDAR)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.READ_CALENDAR),
-                REQUEST_CALENDAR
-            )
-        }
 
         val weatherRequest = PeriodicWorkRequestBuilder<WeatherWorker>(30, TimeUnit.MINUTES).build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
@@ -34,7 +42,18 @@ class MainActivity : ComponentActivity() {
             weatherRequest
         )
 
+        setContentView(createSettingsScreen())
         refreshAllWidgets()
+        refreshPermissionStatus()
+        renderPaletteOptions()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::notificationStatus.isInitialized) {
+            refreshPermissionStatus()
+            refreshAllWidgets()
+        }
     }
 
     override fun onRequestPermissionsResult(
@@ -44,21 +63,208 @@ class MainActivity : ComponentActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_CALENDAR) {
+            refreshPermissionStatus()
             refreshAllWidgets()
+        }
+    }
+
+    private fun createSettingsScreen(): View {
+        val scrollView = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(244, 246, 250))
+            isFillViewport = true
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(28), dp(20), dp(28))
+        }
+        scrollView.addView(content)
+
+        content.addView(text("Kişisel Dashboard", 28, Color.rgb(25, 34, 52), true))
+        content.addView(text("Widget'ını kendine göre düzenle ve gerekli erişimleri buradan aç.", 15,
+            Color.rgb(91, 101, 117), false, dp(6)))
+
+        val appearance = section(content, "Görünüm", "Seçimler kaydedilir ve ana ekrandaki widget'a uygulanır.")
+        appearance.addView(text("Vurgu rengi", 14, Color.rgb(45, 54, 68), true, dp(14)))
+        paletteOptions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        appearance.addView(paletteOptions)
+
+        appearance.addView(text("Widget teması", 14, Color.rgb(45, 54, 68), true, dp(16)))
+        appearance.addView(optionGroup(
+            listOf("Açık" to "light", "Koyu" to "dark"),
+            preferences.getString(KEY_THEME, THEME_LIGHT) ?: THEME_LIGHT
+        ) { preferences.edit().putString(KEY_THEME, it).apply(); refreshAllWidgets() })
+
+        appearance.addView(text("Köşe şekli", 14, Color.rgb(45, 54, 68), true, dp(12)))
+        appearance.addView(optionGroup(
+            listOf("Yuvarlak" to "rounded", "Kare" to "square"),
+            preferences.getString(KEY_SHAPE, SHAPE_ROUNDED) ?: SHAPE_ROUNDED
+        ) { preferences.edit().putString(KEY_SHAPE, it).apply(); refreshAllWidgets() })
+
+        val access = section(content, "Widget verileri", "WhatsApp mesajları cihazında saklanır; başka bir yere gönderilmez.")
+        notificationStatus = text("", 14, Color.rgb(65, 74, 88), false)
+        access.addView(notificationStatus)
+        access.addView(button("WhatsApp bildirim erişimini aç") {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        })
+        access.addView(button("WhatsApp bildirim ayarları") {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(
+                Settings.EXTRA_APP_PACKAGE, WHATSAPP_PACKAGE
+            )
+            startActivity(intent)
+        })
+
+        calendarStatus = text("", 14, Color.rgb(65, 74, 88), false, dp(12))
+        access.addView(calendarStatus)
+        access.addView(button("Takvim erişimini ver") {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALENDAR)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.READ_CALENDAR),
+                    REQUEST_CALENDAR
+                )
+            } else {
+                refreshPermissionStatus()
+            }
+        })
+
+        val widgetGuide = section(content, "Widget'ı ana ekrana ekle", "Ana ekranda boş bir alana basılı tut → Widget'lar → Kişisel Dashboard → widget'ı seçip ekle.")
+        widgetGuide.addView(text("Widget ekledikten sonra boyutunu sürükleyerek ayarlayabilirsin.", 14,
+            Color.rgb(65, 74, 88), false))
+
+        content.addView(button("Widget'ı şimdi yenile") { refreshAllWidgets() })
+        return scrollView
+    }
+
+    private fun section(parent: LinearLayout, title: String, description: String): LinearLayout {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            setBackgroundColor(Color.WHITE)
+        }
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(18) }
+        parent.addView(card, params)
+        card.addView(text(title, 18, Color.rgb(25, 34, 52), true))
+        card.addView(text(description, 13, Color.rgb(104, 113, 127), false, dp(4)))
+        return card
+    }
+
+    private fun optionGroup(options: List<Pair<String, String>>, selected: String, onSelected: (String) -> Unit): RadioGroup {
+        return RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            options.forEach { (label, value) ->
+                val radio = RadioButton(this@MainActivity).apply {
+                    id = View.generateViewId()
+                    text = label
+                    isChecked = value == selected
+                    setOnClickListener { onSelected(value) }
+                }
+                addView(radio)
+            }
+        }
+    }
+
+    private fun renderPaletteOptions() {
+        paletteOptions.removeAllViews()
+        val selected = preferences.getString(KEY_ACCENT, ACCENT_BLUE) ?: ACCENT_BLUE
+        PALETTES.forEach { palette ->
+            val chip = TextView(this).apply {
+                text = if (palette.key == selected) "✓" else " "
+                textSize = 18f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setBackgroundColor(palette.color)
+                contentDescription = palette.label
+                setOnClickListener {
+                    preferences.edit().putString(KEY_ACCENT, palette.key).apply()
+                    renderPaletteOptions()
+                    refreshAllWidgets()
+                }
+            }
+            paletteOptions.addView(chip, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                marginEnd = dp(12)
+            })
+        }
+        paletteOptions.addView(text(PALETTES.first { it.key == selected }.label, 13,
+            Color.rgb(65, 74, 88), true))
+    }
+
+    private fun refreshPermissionStatus() {
+        val listenerEnabled = NotificationManagerCompat.getEnabledListenerPackages(this)
+            .contains(packageName)
+        notificationStatus.text = if (listenerEnabled) {
+            "✅ Bildirim erişimi açık. Yeni WhatsApp bildirimleri widget'ta görünür."
+        } else {
+            "⚠️ WhatsApp mesajlarını göstermek için Android ayarlarında Kişisel Dashboard bildirim erişimini aç."
+        }
+        val calendarEnabled = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALENDAR) ==
+            PackageManager.PERMISSION_GRANTED
+        calendarStatus.text = if (calendarEnabled) {
+            "✅ Takvim erişimi açık."
+        } else {
+            "⚠️ Etkinlikleri göstermek için takvim izni gerekiyor."
         }
     }
 
     private fun refreshAllWidgets() {
         val manager = AppWidgetManager.getInstance(this)
         val ids = manager.getAppWidgetIds(ComponentName(this, DashboardWidgetProvider::class.java))
-        for (id in ids) {
-            DashboardWidgetProvider.updateWidget(this, manager, id)
+        ids.forEach { DashboardWidgetProvider.updateWidget(this, manager, it) }
+        if (ids.isNotEmpty()) {
+            manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_whatsapp)
+            manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_events)
         }
-        manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_whatsapp)
-        manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_events)
     }
+
+    private fun button(label: String, action: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            setOnClickListener { action() }
+        }
+
+    private fun text(
+        value: String,
+        sizeSp: Int,
+        color: Int,
+        bold: Boolean,
+        topMargin: Int = 0
+    ): TextView = TextView(this).apply {
+        text = value
+        textSize = sizeSp.toFloat()
+        setTextColor(color)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+        if (topMargin > 0) {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = topMargin }
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private data class Palette(val key: String, val label: String, val color: Int)
 
     companion object {
         private const val REQUEST_CALENDAR = 1001
+        private const val PREFERENCES_NAME = "wa_widget_prefs"
+        private const val KEY_ACCENT = "widget_accent"
+        private const val KEY_THEME = "widget_theme"
+        private const val KEY_SHAPE = "widget_shape"
+        private const val THEME_LIGHT = "light"
+        private const val SHAPE_ROUNDED = "rounded"
+        private const val WHATSAPP_PACKAGE = "com.whatsapp"
+        private const val ACCENT_BLUE = "blue"
+        private val PALETTES = listOf(
+            Palette(ACCENT_BLUE, "Mavi", Color.rgb(41, 98, 255)),
+            Palette("green", "Yeşil", Color.rgb(0, 168, 89)),
+            Palette("purple", "Mor", Color.rgb(124, 77, 255)),
+            Palette("orange", "Turuncu", Color.rgb(239, 108, 0))
+        )
     }
 }

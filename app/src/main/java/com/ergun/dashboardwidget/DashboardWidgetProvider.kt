@@ -8,6 +8,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Environment
@@ -55,6 +56,34 @@ class DashboardWidgetProvider : AppWidgetProvider() {
         fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
             val views = RemoteViews(context.packageName, R.layout.widget_dashboard)
             val prefs = context.getSharedPreferences("wa_widget_prefs", Context.MODE_PRIVATE)
+            val isDark = prefs.getString("widget_theme", "light") == "dark"
+            val isRounded = prefs.getString("widget_shape", "rounded") == "rounded"
+            val accentColor = when (prefs.getString("widget_accent", "blue")) {
+                "green" -> Color.rgb(0, 168, 89)
+                "purple" -> Color.rgb(124, 77, 255)
+                "orange" -> Color.rgb(239, 108, 0)
+                else -> Color.rgb(41, 98, 255)
+            }
+            val primaryTextColor = if (isDark) Color.rgb(244, 244, 244) else Color.rgb(17, 17, 17)
+            val secondaryTextColor = if (isDark) Color.rgb(209, 209, 209) else Color.rgb(51, 51, 51)
+            val backgroundResource = when {
+                isDark && isRounded -> R.drawable.widget_background_rounded_dark
+                isDark -> R.drawable.widget_background_square_dark
+                isRounded -> R.drawable.widget_background_rounded_light
+                else -> R.drawable.widget_background_square_light
+            }
+            views.setInt(R.id.widget_root, "setBackgroundResource", backgroundResource)
+            listOf(
+                R.id.tv_storage_val, R.id.tv_ram_val, R.id.tv_temp_val,
+                R.id.tv_battery, R.id.tv_calendar_grid, R.id.tc_clock,
+                R.id.tv_storage_label, R.id.tv_ram_label, R.id.tv_temp_label,
+                R.id.tv_weather_val
+            ).forEach { views.setTextColor(it, primaryTextColor) }
+            views.setTextColor(R.id.tv_weather_desc, secondaryTextColor)
+            listOf(R.id.tv_month_title, R.id.tc_date, R.id.tv_events_header).forEach {
+                views.setTextColor(it, accentColor)
+            }
+            views.setTextColor(R.id.tv_wa_header, accentColor)
 
             // 1. Depolama, RAM, Batarya, Hava Durumu
             val stat = StatFs(Environment.getDataDirectory().path)

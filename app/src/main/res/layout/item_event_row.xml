@@ -8,6 +8,7 @@
     android:paddingBottom="3dp">
 
     <TextView
+        android:id="@+id/tv_event_accent"
         android:layout_width="3dp"
         android:layout_height="match_parent"
         android:layout_marginEnd="5dp"
