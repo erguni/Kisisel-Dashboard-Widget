@@ -7,7 +7,9 @@
     android:orientation="vertical"
     android:padding="10dp">
 
+    <!-- ÜST BAR: Pil -->
     <LinearLayout
+        android:id="@+id/top_battery_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="end|center_vertical"
@@ -23,7 +25,9 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- SİSTEM DURUMU -->
     <LinearLayout
+        android:id="@+id/top_stats_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
@@ -98,6 +102,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/box_weather"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -121,6 +126,7 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- ALT BÖLÜM: Sol (Takvim + Saat + Kaydırılabilir WhatsApp) | Sağ (Kaydırılabilir Etkinlikler) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -128,6 +134,7 @@
         android:orientation="horizontal"
         android:weightSum="2">
 
+        <!-- SOL SÜTUN -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -135,47 +142,65 @@
             android:orientation="vertical"
             android:paddingEnd="6dp">
 
+            <!-- Takvim Alanı (Dokununca Takvim Açılır) -->
+            <LinearLayout
+                android:id="@+id/box_calendar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tv_month_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="◀  Aralık 2026  ▶"
+                    android:textColor="#2962FF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_calendar_grid"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFamily="monospace"
+                    android:lineSpacingExtra="2dp"
+                    android:textColor="#111111"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <!-- Saat ve Tarih Alanı (Dokununca Saat Uygulaması Açılır) -->
+            <LinearLayout
+                android:id="@+id/box_clock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextClock
+                    android:id="@+id/tc_clock"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:format24Hour="HH:mm"
+                    android:gravity="center"
+                    android:textColor="#000000"
+                    android:textSize="38sp"
+                    android:textStyle="bold" />
+
+                <TextClock
+                    android:id="@+id/tc_date"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:format24Hour="EEEE, d MMMM"
+                    android:gravity="center"
+                    android:textColor="#2962FF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- WHATSAPP BAŞLIĞI -->
             <TextView
-                android:id="@+id/tv_month_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="◀  Aralık 2026  ▶"
-                android:textColor="#2962FF"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tv_calendar_grid"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:fontFamily="monospace"
-                android:lineSpacingExtra="2dp"
-                android:textColor="#111111"
-                android:textSize="10sp" />
-
-            <TextClock
-                android:id="@+id/tc_clock"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:format24Hour="HH:mm"
-                android:gravity="center"
-                android:textColor="#000000"
-                android:textSize="38sp"
-                android:textStyle="bold" />
-
-            <TextClock
-                android:id="@+id/tc_date"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:format24Hour="EEEE, d MMMM"
-                android:gravity="center"
-                android:textColor="#2962FF"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <TextView
+                android:id="@+id/tv_wa_header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
@@ -185,85 +210,18 @@
                 android:textSize="10sp"
                 android:textStyle="bold" />
 
-            <LinearLayout
+            <!-- KAYDIRILABİLİR WHATSAPP MESAJ LİSTESİ -->
+            <ListView
+                android:id="@+id/lv_whatsapp"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:orientation="vertical">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-                    <TextView
-                        android:id="@+id/tv_wa_sender1"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:text="Henüz mesaj yok"
-                        android:textColor="#000000"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
-                    <TextView
-                        android:id="@+id/tv_wa_time1"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text=""
-                        android:textColor="#555555"
-                        android:textSize="9sp" />
-                </LinearLayout>
-                <TextView
-                    android:id="@+id/tv_wa_msg1"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="Bildirim bekleniyor..."
-                    android:textColor="#333333"
-                    android:textSize="9.5sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:orientation="vertical">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-                    <TextView
-                        android:id="@+id/tv_wa_sender2"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:text=""
-                        android:textColor="#000000"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
-                    <TextView
-                        android:id="@+id/tv_wa_time2"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text=""
-                        android:textColor="#555555"
-                        android:textSize="9sp" />
-                </LinearLayout>
-                <TextView
-                    android:id="@+id/tv_wa_msg2"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text=""
-                    android:textColor="#333333"
-                    android:textSize="9.5sp" />
-            </LinearLayout>
+                android:layout_height="0dp"
+                android:layout_marginTop="2dp"
+                android:layout_weight="1"
+                android:divider="@null"
+                android:dividerHeight="0dp" />
         </LinearLayout>
 
+        <!-- SAĞ SÜTUN: KAYDIRILABİLİR ETKİNLİKLER -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -272,6 +230,7 @@
             android:paddingStart="6dp">
 
             <TextView
+                android:id="@+id/tv_events_header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="ETKİNLİKLER"
@@ -279,12 +238,14 @@
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
-            <LinearLayout
-                android:id="@+id/ll_events_container"
+            <ListView
+                android:id="@+id/lv_events"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="0dp"
                 android:layout_marginTop="4dp"
-                android:orientation="vertical" />
+                android:layout_weight="1"
+                android:divider="@null"
+                android:dividerHeight="0dp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
