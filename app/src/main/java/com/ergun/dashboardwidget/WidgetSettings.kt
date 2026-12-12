@@ -14,6 +14,7 @@ internal object WidgetSettings {
     const val KEY_SHOW_CALENDAR = "widget_show_calendar"
     const val KEY_SHOW_CLOCK = "widget_show_clock"
     const val KEY_SHOW_WHATSAPP = "widget_show_whatsapp"
+    const val KEY_SHOW_EMAILS = "widget_show_emails"
     const val KEY_SHOW_EVENTS = "widget_show_events"
 }
 

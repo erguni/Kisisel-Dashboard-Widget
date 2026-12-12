@@ -27,6 +27,7 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             updateWidget(context, manager, appWidgetId)
         }
         manager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.lv_whatsapp)
+        manager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.lv_emails)
         manager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.lv_events)
     }
 
@@ -120,6 +121,7 @@ class DashboardWidgetProvider : AppWidgetProvider() {
                 views.setTextViewTextSize(it, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
             }
             views.setTextViewTextSize(R.id.tv_events_header, android.util.TypedValue.COMPLEX_UNIT_SP, sp(12f))
+            views.setTextViewTextSize(R.id.tv_email_header, android.util.TypedValue.COMPLEX_UNIT_SP, sp(10f))
             val isDark = prefs.getString("widget_theme", "light") == "dark"
             val isRounded = prefs.getString("widget_shape", "rounded") == "rounded"
             val textScheme = prefs.getString(WidgetSettings.KEY_TEXT_SCHEME, WidgetTextColors.SCHEME_AUTO)
@@ -163,6 +165,7 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             listOf(R.id.tv_month_title, R.id.tc_date, R.id.tv_events_header).forEach {
                 views.setTextColor(it, accentColor)
             }
+            views.setTextColor(R.id.tv_email_header, accentColor)
             weekdayIds.forEach { views.setTextColor(it, secondaryTextColor) }
             calendarDayIds.forEach { views.setTextColor(it, primaryTextColor) }
 
@@ -206,6 +209,15 @@ class DashboardWidgetProvider : AppWidgetProvider() {
                 R.id.lv_whatsapp,
                 if (prefs.getBoolean(WidgetSettings.KEY_SHOW_WHATSAPP, true)) android.view.View.VISIBLE
                 else android.view.View.GONE
+            )
+            val showEmails = prefs.getBoolean(WidgetSettings.KEY_SHOW_EMAILS, true)
+            views.setViewVisibility(
+                R.id.tv_email_header,
+                if (showEmails) android.view.View.VISIBLE else android.view.View.GONE
+            )
+            views.setViewVisibility(
+                R.id.lv_emails,
+                if (showEmails) android.view.View.VISIBLE else android.view.View.GONE
             )
             views.setViewVisibility(
                 R.id.events_column,
@@ -303,6 +315,19 @@ class DashboardWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setPendingIntentTemplate(R.id.lv_whatsapp, waPending)
+
+            val emailServiceIntent = Intent(context, EmailsListService::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
+            }
+            views.setRemoteAdapter(R.id.lv_emails, emailServiceIntent)
+            val emailLaunchIntent = context.packageManager.getLaunchIntentForPackage("com.google.android.gm")
+                ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_EMAIL)
+            val emailPending = PendingIntent.getActivity(
+                context, 109, emailLaunchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setPendingIntentTemplate(R.id.lv_emails, emailPending)
 
             // 4. Kaydırılabilir Etkinlikler Listesi Bağlantısı
             val evServiceIntent = Intent(context, EventsListService::class.java).apply {

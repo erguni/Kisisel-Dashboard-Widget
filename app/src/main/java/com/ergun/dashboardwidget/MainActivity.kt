@@ -231,6 +231,7 @@ class MainActivity : ComponentActivity() {
             "Takvim" to WidgetSettings.KEY_SHOW_CALENDAR,
             "Saat ve tarih" to WidgetSettings.KEY_SHOW_CLOCK,
             "WhatsApp bildirimleri" to WidgetSettings.KEY_SHOW_WHATSAPP,
+            "Gmail bildirimleri" to WidgetSettings.KEY_SHOW_EMAILS,
             "Bugünün etkinlikleri" to WidgetSettings.KEY_SHOW_EVENTS
         ).forEach { (label, key) ->
             addWidgetVisibilityOption(widgetParts, label, key)
@@ -245,11 +246,24 @@ class MainActivity : ComponentActivity() {
             refreshAllWidgets()
         })
 
-        val access = section(content, "Widget verileri", "WhatsApp mesajları cihazında saklanır; başka bir yere gönderilmez.")
+        val access = section(
+            content,
+            "Widget verileri",
+            "WhatsApp mesajlarıyla Gmail gönderici/konu bilgileri cihazında saklanır; e-posta içeriği okunmaz veya gönderilmez."
+        )
         notificationStatus = text("", 14, Color.rgb(65, 74, 88), false)
         access.addView(notificationStatus)
-        access.addView(button("WhatsApp bildirim erişimini aç") {
+        access.addView(button("Bildirim erişimini aç") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        })
+        access.addView(text(
+            "E-posta için Gmail uygulamasında bildirimlerini görmek istediğin hesapları aç. Widget yalnızca Gmail bildiriminde görünen gönderici ve konu satırını kaydeder.",
+            13, Color.rgb(65, 74, 88), false, dp(8)
+        ))
+        access.addView(button("Gmail bildirim ayarları") {
+            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(
+                Settings.EXTRA_APP_PACKAGE, "com.google.android.gm"
+            ))
         })
         access.addView(button("WhatsApp bildirim ayarları") {
             val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(
@@ -474,9 +488,9 @@ class MainActivity : ComponentActivity() {
         val listenerEnabled = NotificationManagerCompat.getEnabledListenerPackages(this)
             .contains(packageName)
         notificationStatus.text = if (listenerEnabled) {
-            "✅ Bildirim erişimi açık. Yeni WhatsApp bildirimleri widget'ta görünür."
+            "✅ Bildirim erişimi açık. WhatsApp mesajları ve Gmail bildirimleri widget'ta görünür."
         } else {
-            "⚠️ WhatsApp mesajlarını göstermek için Android ayarlarında Kişisel Dashboard bildirim erişimini aç."
+            "⚠️ WhatsApp ve Gmail bildirimlerini göstermek için Android ayarlarında Kişisel Dashboard bildirim erişimini aç."
         }
         val calendarEnabled = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALENDAR) ==
             PackageManager.PERMISSION_GRANTED
@@ -546,6 +560,7 @@ class MainActivity : ComponentActivity() {
         ids.forEach { DashboardWidgetProvider.updateWidget(this, manager, it) }
         if (ids.isNotEmpty()) {
             manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_whatsapp)
+            manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_emails)
             manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_events)
         }
     }

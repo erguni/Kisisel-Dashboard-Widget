@@ -19,12 +19,17 @@ class WhatsAppNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         activeNotifications
-            ?.filter { it.packageName == WHATSAPP_PACKAGE || it.packageName == WHATSAPP_BUSINESS_PACKAGE }
-            ?.forEach(::saveNotification)
+            ?.filter {
+                it.packageName == WHATSAPP_PACKAGE ||
+                    it.packageName == WHATSAPP_BUSINESS_PACKAGE ||
+                    it.packageName == GMAIL_PACKAGE
+            }
+            ?.forEach(::onNotificationPosted)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        saveNotification(sbn)
+        if (sbn?.packageName == GMAIL_PACKAGE) saveEmailNotification(sbn)
+        else saveNotification(sbn)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?, reason: Int) {
@@ -117,6 +122,52 @@ class WhatsAppNotificationListener : NotificationListenerService() {
         if (ids.isNotEmpty()) manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_whatsapp)
     }
 
+    private fun saveEmailNotification(sbn: StatusBarNotification?) {
+        if (sbn == null || sbn.packageName != GMAIL_PACKAGE) return
+        if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+
+        val extras = sbn.notification.extras
+        val sender = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            ?.takeIf { it.isNotBlank() }
+            ?: return
+        val subject = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+            ?.takeIf { it.isNotBlank() }
+            ?: return
+        if (isEmailSummary(sender) || isEmailSummary(subject)) return
+
+        val timestamp = SimpleDateFormat("HH:mm", Locale("tr")).format(Date(sbn.postTime))
+        val preferences = getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        val existing = try {
+            JSONArray(preferences.getString(EMAIL_HISTORY_KEY, "[]") ?: "[]")
+        } catch (_: org.json.JSONException) {
+            JSONArray()
+        }
+        if ((0 until existing.length()).any {
+                existing.optJSONObject(it)?.optString("notification_key") == sbn.key
+            }
+        ) return
+
+        val updated = JSONArray().put(JSONObject().apply {
+            put("notification_key", sbn.key)
+            put("sender", sender)
+            put("subject", subject)
+            put("time", timestamp)
+        })
+        for (index in 0 until minOf(existing.length(), MAX_EMAILS - 1)) {
+            existing.optJSONObject(index)?.let { updated.put(it) }
+        }
+        preferences.edit().putString(EMAIL_HISTORY_KEY, updated.toString()).apply()
+
+        val manager = AppWidgetManager.getInstance(applicationContext)
+        val ids = manager.getAppWidgetIds(
+            ComponentName(applicationContext, DashboardWidgetProvider::class.java)
+        )
+        if (ids.isNotEmpty()) manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_emails)
+    }
+
+    private fun isEmailSummary(text: String): Boolean =
+        text.trim().matches(Regex("""(?i)^\d+\s+(new\s+)?(messages?|ileti|iletişim)$"""))
+
     private fun isNotificationSummary(text: String): Boolean =
         text.trim().matches(
             Regex("""(?i)^\d+\s+(new\s+)?(messages?|yeni mesaj|yeni mesajınız|mesajlar?)$""")
@@ -125,8 +176,11 @@ class WhatsAppNotificationListener : NotificationListenerService() {
     companion object {
         private const val PREFERENCES_NAME = "wa_widget_prefs"
         private const val HISTORY_KEY = "wa_history_json"
+        private const val EMAIL_HISTORY_KEY = "email_history_json"
         private const val MAX_MESSAGES = 15
+        private const val MAX_EMAILS = 10
         private const val WHATSAPP_PACKAGE = "com.whatsapp"
         private const val WHATSAPP_BUSINESS_PACKAGE = "com.whatsapp.w4b"
+        private const val GMAIL_PACKAGE = "com.google.android.gm"
     }
 }

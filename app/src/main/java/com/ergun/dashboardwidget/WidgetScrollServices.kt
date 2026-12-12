@@ -1,5 +1,6 @@
 package com.ergun.dashboardwidget
 
+import android.appwidget.AppWidgetManager
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -71,6 +72,68 @@ class WhatsAppListFactory(private val context: Context) : RemoteViewsService.Rem
         }
         // Satıra dokunulduğunda WhatsApp açılsın
         views.setOnClickFillInIntent(R.id.wa_row_root, Intent())
+        return views
+    }
+
+    override fun getLoadingView(): RemoteViews? = null
+    override fun getViewTypeCount(): Int = 1
+    override fun getItemId(position: Int): Long = position.toLong()
+    override fun hasStableIds(): Boolean = true
+}
+
+class EmailsListService : RemoteViewsService() {
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
+        EmailsListFactory(applicationContext)
+}
+
+class EmailsListFactory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
+    private data class EmailItem(val sender: String, val subject: String, val time: String)
+    private val items = mutableListOf<EmailItem>()
+
+    override fun onCreate() {}
+
+    override fun onDataSetChanged() {
+        items.clear()
+        val prefs = context.getSharedPreferences("wa_widget_prefs", Context.MODE_PRIVATE)
+        val raw = prefs.getString("email_history_json", "[]") ?: "[]"
+        try {
+            val array = JSONArray(raw)
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                items.add(
+                    EmailItem(
+                        item.optString("sender"),
+                        item.optString("subject"),
+                        item.optString("time")
+                    )
+                )
+            }
+        } catch (_: org.json.JSONException) {
+            items.clear()
+        }
+        if (items.isEmpty()) items.add(EmailItem("Henüz e-posta yok", "Gmail bildirimi bekleniyor", ""))
+    }
+
+    override fun onDestroy() {
+        items.clear()
+    }
+
+    override fun getCount(): Int = items.size
+
+    override fun getViewAt(position: Int): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.item_email_row)
+        val prefs = context.getSharedPreferences("wa_widget_prefs", Context.MODE_PRIVATE)
+        val isDark = prefs.getString("widget_theme", "light") == "dark"
+        val scheme = prefs.getString(WidgetSettings.KEY_TEXT_SCHEME, WidgetTextColors.SCHEME_AUTO)
+            ?: WidgetTextColors.SCHEME_AUTO
+        views.setTextColor(R.id.tv_email_sender, WidgetTextColors.primary(isDark, scheme))
+        views.setTextColor(R.id.tv_email_subject, WidgetTextColors.secondary(isDark, scheme))
+        if (position < items.size) {
+            val item = items[position]
+            views.setTextViewText(R.id.tv_email_sender, item.sender)
+            views.setTextViewText(R.id.tv_email_subject, item.subject)
+            views.setOnClickFillInIntent(R.id.email_row_root, Intent())
+        }
         return views
     }
 
