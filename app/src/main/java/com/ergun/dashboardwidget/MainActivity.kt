@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
     private val preferences by lazy { getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE) }
     private lateinit var notificationStatus: TextView
     private lateinit var calendarStatus: TextView
+    private lateinit var calendarOptions: LinearLayout
     private lateinit var locationStatus: TextView
     private lateinit var paletteOptions: LinearLayout
 
@@ -230,7 +231,7 @@ class MainActivity : ComponentActivity() {
             "Takvim" to WidgetSettings.KEY_SHOW_CALENDAR,
             "Saat ve tarih" to WidgetSettings.KEY_SHOW_CLOCK,
             "WhatsApp bildirimleri" to WidgetSettings.KEY_SHOW_WHATSAPP,
-            "Yaklaşan etkinlikler" to WidgetSettings.KEY_SHOW_EVENTS
+            "Bugünün etkinlikleri" to WidgetSettings.KEY_SHOW_EVENTS
         ).forEach { (label, key) ->
             addWidgetVisibilityOption(widgetParts, label, key)
         }
@@ -272,6 +273,27 @@ class MainActivity : ComponentActivity() {
                 refreshPermissionStatus()
             }
         })
+        val calendarSelection = section(
+            content,
+            "Etkinliklerde kullanılacak takvimler",
+            "Bir veya daha fazla takvim seç. Hiç seçim yapılmadıysa tüm görünür takvimler kullanılır."
+        )
+        calendarOptions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        calendarSelection.addView(calendarOptions)
+        calendarSelection.addView(button("Tüm takvimleri seç") {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALENDAR) !=
+                PackageManager.PERMISSION_GRANTED
+            ) return@button
+            val allCalendarIds = WidgetCalendars.available(this).map { it.id.toString() }.toSet()
+            preferences.edit()
+                .putStringSet(WidgetCalendars.KEY_SELECTED_CALENDARS, allCalendarIds)
+                .apply()
+            renderCalendarOptions()
+            refreshAllWidgets()
+        })
+
         locationStatus = text("", 14, Color.rgb(65, 74, 88), false, dp(12))
         access.addView(locationStatus)
         access.addView(button("Bulunduğum yerin hava durumu için konum izni ver") {
@@ -467,6 +489,54 @@ class MainActivity : ComponentActivity() {
             "✅ Konum izni açık. ${preferences.getString("weather_location", "Konum henüz alınmadı")}"
         } else {
             "⚠️ Yerel hava durumu için konum izni gerekli."
+        }
+        if (::calendarOptions.isInitialized) renderCalendarOptions()
+    }
+
+    private fun renderCalendarOptions() {
+        calendarOptions.removeAllViews()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALENDAR) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            calendarOptions.addView(text(
+                "Takvimleri seçmek için önce takvim erişimini ver.",
+                14, Color.rgb(65, 74, 88), false
+            ))
+            return
+        }
+
+        val calendars = WidgetCalendars.available(this)
+        if (calendars.isEmpty()) {
+            calendarOptions.addView(text(
+                "Cihazda görünür takvim bulunamadı.",
+                14, Color.rgb(65, 74, 88), false
+            ))
+            return
+        }
+
+        val selected = WidgetCalendars.selectedIds(this)
+        val checkboxes = mutableMapOf<Long, CheckBox>()
+        calendars.forEach { calendar ->
+            val label = if (calendar.accountName.isBlank()) {
+                calendar.name
+            } else {
+                "${calendar.name} (${calendar.accountName})"
+            }
+            val checkbox = CheckBox(this).apply {
+                text = label
+                isChecked = selected == null || calendar.id in selected
+                setOnCheckedChangeListener { _, _ ->
+                    val updated = checkboxes.filterValues { it.isChecked }
+                        .keys.map { it.toString() }.toSet()
+                    preferences.edit()
+                        .putStringSet(WidgetCalendars.KEY_SELECTED_CALENDARS, updated)
+                        .apply()
+                    refreshAllWidgets()
+                }
+                tag = calendar.id
+            }
+            checkboxes[calendar.id] = checkbox
+            calendarOptions.addView(checkbox)
         }
     }
 

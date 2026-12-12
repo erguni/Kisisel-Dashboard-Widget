@@ -256,7 +256,7 @@
                 android:id="@+id/tv_events_header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="ETKİNLİKLER"
+                android:text="BUGÜNÜN ETKİNLİKLERİ"
                 android:textColor="#2962FF"
                 android:textSize="11sp"
                 android:textStyle="bold" />

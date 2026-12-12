@@ -100,32 +100,58 @@ class EventsListFactory(private val context: Context) : RemoteViewsService.Remot
             return
         }
 
-        val startMillis = System.currentTimeMillis() - (24 * 60 * 60 * 1000L)
+        val userSelectedCalendars = WidgetCalendars.selectedIds(context)
+        val selectedCalendars = userSelectedCalendars
+            ?: WidgetCalendars.available(context).map { it.id }.toSet()
+        if (selectedCalendars.isEmpty()) {
+            val message = if (userSelectedCalendars == null) {
+                "Görünür takvim bulunamadı"
+            } else {
+                "Takvim seçilmedi"
+            }
+            items.add(EventItem(-1L, message, "Ayarlardan takvim seçin"))
+            return
+        }
+
+        val dayStart = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val startMillis = dayStart.timeInMillis
+        val endMillis = (dayStart.clone() as java.util.Calendar).apply {
+            add(java.util.Calendar.DAY_OF_MONTH, 1)
+        }.timeInMillis
+        val instancesUri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            .appendPath(startMillis.toString())
+            .appendPath(endMillis.toString())
+            .build()
         val projection = arrayOf(
-            CalendarContract.Events._ID,
-            CalendarContract.Events.TITLE,
-            CalendarContract.Events.DTSTART,
-            CalendarContract.Events.ALL_DAY
+            CalendarContract.Instances.EVENT_ID,
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Events.CALENDAR_ID
         )
-        val selection = "${CalendarContract.Events.DTSTART} >= ?"
-        val selectionArgs = arrayOf(startMillis.toString())
-        val sortOrder = "${CalendarContract.Events.DTSTART} ASC LIMIT 30"
+        val selection = "${CalendarContract.Events.CALENDAR_ID} IN (${selectedCalendars.joinToString(",") { "?" }})"
+        val selectionArgs = selectedCalendars.map { it.toString() }.toTypedArray()
 
         context.contentResolver.query(
-            CalendarContract.Events.CONTENT_URI,
-            projection, selection, selectionArgs, sortOrder
+            instancesUri,
+            projection, selection, selectionArgs, "${CalendarContract.Instances.BEGIN} ASC"
         )?.use { cursor ->
-            val timeFmt = SimpleDateFormat("dd.MM HH:mm", Locale("tr"))
-            val dateFmt = SimpleDateFormat("dd.MM.yyyy", Locale("tr"))
+            val timeFmt = SimpleDateFormat("HH:mm", Locale("tr"))
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(0)
                 val title = cursor.getString(1) ?: "Etkinlik"
-                val dtStart = cursor.getLong(2)
+                val begin = cursor.getLong(2)
                 val allDay = cursor.getInt(3) == 1
-                val label = if (allDay) "Tüm gün (${dateFmt.format(Date(dtStart))})" else timeFmt.format(Date(dtStart))
+                val label = if (allDay) "Tüm gün" else timeFmt.format(Date(begin))
                 items.add(EventItem(id, title, label))
             }
         }
+        if (items.isEmpty()) items.add(EventItem(-1L, "Bugün etkinlik yok", ""))
     }
 
     override fun onDestroy() { items.clear() }
