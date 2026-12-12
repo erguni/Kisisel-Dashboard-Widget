@@ -2,6 +2,7 @@ package com.ergun.dashboardwidget
 
 import android.app.Notification
 import android.appwidget.AppWidgetManager
+import android.os.Bundle
 import android.content.ComponentName
 import android.content.Context
 import android.service.notification.NotificationListenerService
@@ -38,14 +39,13 @@ class WhatsAppNotificationListener : NotificationListenerService() {
                 ?.takeIf { it.isNotBlank() }
             ?: "WhatsApp"
 
-        val messagingStyle = Notification.MessagingStyle
-            .extractMessagingStyleFromNotification(sbn.notification)
-        val latestMessage = messagingStyle?.messages
-            ?.lastOrNull { !it.text.isNullOrBlank() }
-        val sender = latestMessage?.sender?.toString()
+        val latestMessage = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            ?.mapNotNull { it as? Bundle }
+            ?.lastOrNull { !it.getCharSequence("text").isNullOrBlank() }
+        val sender = latestMessage?.getCharSequence("sender")?.toString()
             ?.takeIf { it.isNotBlank() }
             ?: fallbackTitle
-        val message = latestMessage?.text?.toString()
+        val message = latestMessage?.getCharSequence("text")?.toString()
             ?.takeIf { it.isNotBlank() }
             ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
                 ?.takeIf { it.isNotBlank() }
@@ -57,7 +57,7 @@ class WhatsAppNotificationListener : NotificationListenerService() {
 
         if (isNotificationSummary(message)) return
 
-        val messageTime = latestMessage?.timestamp?.takeIf { it > 0L } ?: sbn.postTime
+        val messageTime = latestMessage?.getLong("time")?.takeIf { it > 0L } ?: sbn.postTime
         val timestamp = SimpleDateFormat("HH:mm", Locale("tr")).format(Date(messageTime))
         val entryId = "${sbn.key}:$messageTime:$sender:$message"
         val preferences = getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)

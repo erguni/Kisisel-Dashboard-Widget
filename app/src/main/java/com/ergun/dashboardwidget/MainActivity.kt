@@ -242,7 +242,7 @@ class MainActivity : ComponentActivity() {
         if (topMargin > 0) {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = topMargin }
+            ).apply { this.topMargin = topMargin }
         }
     }
 
