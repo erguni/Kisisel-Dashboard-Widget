@@ -184,6 +184,20 @@ class MainActivity : ComponentActivity() {
             preferences.getString(KEY_SHAPE, SHAPE_ROUNDED) ?: SHAPE_ROUNDED
         ) { preferences.edit().putString(KEY_SHAPE, it).apply(); refreshAllWidgets() })
 
+        appearance.addView(text("Arka plan", 14, Color.rgb(45, 54, 68), true, dp(12)))
+        appearance.addView(optionGroup(
+            listOf(
+                "Normal" to BACKGROUND_NORMAL,
+                "Cam efekti" to BACKGROUND_GLASS,
+                "Şeffaf" to BACKGROUND_TRANSPARENT
+            ),
+            preferences.getString(KEY_BACKGROUND, BACKGROUND_NORMAL) ?: BACKGROUND_NORMAL
+        ) { preferences.edit().putString(KEY_BACKGROUND, it).apply(); refreshAllWidgets() })
+        appearance.addView(text(
+            "Cam efekti, ana ekranı hafifçe gösteren yarı saydam bir yüzey kullanır.",
+            12, Color.rgb(104, 113, 127), false, dp(4)
+        ))
+
         val access = section(content, "Widget verileri", "WhatsApp mesajları cihazında saklanır; başka bir yere gönderilmez.")
         notificationStatus = text("", 14, Color.rgb(65, 74, 88), false)
         access.addView(notificationStatus)
@@ -440,8 +454,12 @@ class MainActivity : ComponentActivity() {
         private const val KEY_ACCENT = "widget_accent"
         private const val KEY_THEME = "widget_theme"
         private const val KEY_SHAPE = "widget_shape"
+        private const val KEY_BACKGROUND = "widget_background"
         private const val THEME_LIGHT = "light"
         private const val SHAPE_ROUNDED = "rounded"
+        private const val BACKGROUND_NORMAL = "normal"
+        private const val BACKGROUND_GLASS = "glass"
+        private const val BACKGROUND_TRANSPARENT = "transparent"
         private const val WHATSAPP_PACKAGE = "com.whatsapp"
         private const val ACCENT_BLUE = "blue"
         private val PALETTES = listOf(

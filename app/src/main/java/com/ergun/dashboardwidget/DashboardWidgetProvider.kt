@@ -103,13 +103,27 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             }
             val primaryTextColor = if (isDark) Color.rgb(244, 244, 244) else Color.rgb(17, 17, 17)
             val secondaryTextColor = if (isDark) Color.rgb(209, 209, 209) else Color.rgb(51, 51, 51)
-            val backgroundResource = when {
-                isDark && isRounded -> R.drawable.widget_background_rounded_dark
-                isDark -> R.drawable.widget_background_square_dark
-                isRounded -> R.drawable.widget_background_rounded_light
-                else -> R.drawable.widget_background_square_light
+            when (prefs.getString("widget_background", "normal")) {
+                "transparent" -> views.setInt(R.id.widget_root, "setBackgroundColor", Color.TRANSPARENT)
+                "glass" -> {
+                    val backgroundResource = when {
+                        isDark && isRounded -> R.drawable.widget_background_glass_rounded_dark
+                        isDark -> R.drawable.widget_background_glass_square_dark
+                        isRounded -> R.drawable.widget_background_glass_rounded_light
+                        else -> R.drawable.widget_background_glass_square_light
+                    }
+                    views.setInt(R.id.widget_root, "setBackgroundResource", backgroundResource)
+                }
+                else -> {
+                    val backgroundResource = when {
+                        isDark && isRounded -> R.drawable.widget_background_rounded_dark
+                        isDark -> R.drawable.widget_background_square_dark
+                        isRounded -> R.drawable.widget_background_rounded_light
+                        else -> R.drawable.widget_background_square_light
+                    }
+                    views.setInt(R.id.widget_root, "setBackgroundResource", backgroundResource)
+                }
             }
-            views.setInt(R.id.widget_root, "setBackgroundResource", backgroundResource)
             listOf(
                 R.id.tv_storage_val, R.id.tv_ram_val, R.id.tv_temp_val,
                 R.id.tv_battery, R.id.tv_calendar_grid, R.id.tc_clock,
