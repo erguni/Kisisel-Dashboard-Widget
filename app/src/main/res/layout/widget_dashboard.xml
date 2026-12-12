@@ -144,9 +144,9 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1.2"
+            android:layout_weight="0.9"
             android:orientation="vertical"
-            android:paddingEnd="6dp">
+            android:paddingEnd="2dp">
 
             <!-- Takvim Alanı (Dokununca Takvim Açılır) -->
             <LinearLayout
@@ -233,24 +233,11 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- WHATSAPP BAŞLIĞI -->
-            <TextView
-                android:id="@+id/tv_wa_header"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:gravity="center"
-                android:text="WHATSAPP"
-                android:textColor="#2E7D32"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-
             <!-- KAYDIRILABİLİR WHATSAPP MESAJ LİSTESİ -->
             <ListView
                 android:id="@+id/lv_whatsapp"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_marginTop="2dp"
                 android:layout_weight="1"
                 android:divider="@null"
                 android:dividerHeight="0dp" />
@@ -260,9 +247,9 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="0.8"
+            android:layout_weight="1.1"
             android:orientation="vertical"
-            android:paddingStart="6dp">
+            android:paddingStart="2dp">
 
             <TextView
                 android:id="@+id/tv_events_header"

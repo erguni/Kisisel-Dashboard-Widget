@@ -15,7 +15,6 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.AlarmClock
 import android.provider.CalendarContract
-import android.provider.Settings
 import android.widget.RemoteViews
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -94,7 +93,6 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             views.setTextViewTextSize(R.id.tv_month_title, android.util.TypedValue.COMPLEX_UNIT_SP, sp(12f))
             views.setTextViewTextSize(R.id.tv_calendar_grid, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
             views.setTextViewTextSize(R.id.tv_events_header, android.util.TypedValue.COMPLEX_UNIT_SP, sp(12f))
-            views.setTextViewTextSize(R.id.tv_wa_header, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
             val isDark = prefs.getString("widget_theme", "light") == "dark"
             val isRounded = prefs.getString("widget_shape", "rounded") == "rounded"
             val accentColor = when (prefs.getString("widget_accent", "blue")) {
@@ -122,7 +120,6 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             listOf(R.id.tv_month_title, R.id.tc_date, R.id.tv_events_header).forEach {
                 views.setTextColor(it, accentColor)
             }
-            views.setTextColor(R.id.tv_wa_header, accentColor)
 
             // 1. Depolama, RAM, Batarya, Hava Durumu
             val stat = StatFs(Environment.getDataDirectory().path)
@@ -185,7 +182,6 @@ class DashboardWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setPendingIntentTemplate(R.id.lv_whatsapp, waPending)
-            views.setOnClickPendingIntent(R.id.tv_wa_header, waPending)
 
             // 4. Kaydırılabilir Etkinlikler Listesi Bağlantısı
             val evServiceIntent = Intent(context, EventsListService::class.java).apply {

@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.content.ComponentName
 import android.content.Context
 import android.service.notification.NotificationListenerService
+import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,6 +25,35 @@ class WhatsAppNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         saveNotification(sbn)
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?, reason: Int) {
+        if (sbn == null || (sbn.packageName != WHATSAPP_PACKAGE &&
+                    sbn.packageName != WHATSAPP_BUSINESS_PACKAGE)
+        ) return
+
+        val preferences = getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        val existing = try {
+            JSONArray(preferences.getString(HISTORY_KEY, "[]") ?: "[]")
+        } catch (exception: org.json.JSONException) {
+            JSONArray()
+        }
+        val updated = JSONArray()
+        for (index in 0 until existing.length()) {
+            val item = existing.optJSONObject(index) ?: continue
+            val notificationKey = item.optString("notification_key")
+            val isSameNotification = notificationKey == sbn.key ||
+                item.optString("id").startsWith("${sbn.key}:")
+            if (!isSameNotification) updated.put(item)
+        }
+        if (updated.length() == existing.length()) return
+
+        preferences.edit().putString(HISTORY_KEY, updated.toString()).apply()
+        val manager = AppWidgetManager.getInstance(applicationContext)
+        val ids = manager.getAppWidgetIds(
+            ComponentName(applicationContext, DashboardWidgetProvider::class.java)
+        )
+        if (ids.isNotEmpty()) manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_whatsapp)
     }
 
     private fun saveNotification(sbn: StatusBarNotification?) {
@@ -70,6 +100,7 @@ class WhatsAppNotificationListener : NotificationListenerService() {
 
         val updated = JSONArray().put(JSONObject().apply {
             put("id", entryId)
+            put("notification_key", sbn.key)
             put("sender", sender)
             put("msg", message)
             put("time", timestamp)
