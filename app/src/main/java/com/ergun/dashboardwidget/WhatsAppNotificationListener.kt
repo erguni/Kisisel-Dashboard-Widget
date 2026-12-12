@@ -33,9 +33,12 @@ class WhatsAppNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?, reason: Int) {
-        if (sbn == null || (sbn.packageName != WHATSAPP_PACKAGE &&
-                    sbn.packageName != WHATSAPP_BUSINESS_PACKAGE)
-        ) return
+        if (sbn == null) return
+        if (sbn.packageName == GMAIL_PACKAGE) {
+            removeEmailNotification(sbn.key)
+            return
+        }
+        if (sbn.packageName != WHATSAPP_PACKAGE && sbn.packageName != WHATSAPP_BUSINESS_PACKAGE) return
 
         val preferences = getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
         val existing = try {
@@ -59,6 +62,28 @@ class WhatsAppNotificationListener : NotificationListenerService() {
             ComponentName(applicationContext, DashboardWidgetProvider::class.java)
         )
         if (ids.isNotEmpty()) manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_whatsapp)
+    }
+
+    private fun removeEmailNotification(notificationKey: String) {
+        val preferences = getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        val existing = try {
+            JSONArray(preferences.getString(EMAIL_HISTORY_KEY, "[]") ?: "[]")
+        } catch (_: org.json.JSONException) {
+            JSONArray()
+        }
+        val updated = JSONArray()
+        for (index in 0 until existing.length()) {
+            val item = existing.optJSONObject(index) ?: continue
+            if (item.optString("notification_key") != notificationKey) updated.put(item)
+        }
+        if (updated.length() == existing.length()) return
+
+        preferences.edit().putString(EMAIL_HISTORY_KEY, updated.toString()).apply()
+        val manager = AppWidgetManager.getInstance(applicationContext)
+        val ids = manager.getAppWidgetIds(
+            ComponentName(applicationContext, DashboardWidgetProvider::class.java)
+        )
+        if (ids.isNotEmpty()) manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_emails)
     }
 
     private fun saveNotification(sbn: StatusBarNotification?) {
