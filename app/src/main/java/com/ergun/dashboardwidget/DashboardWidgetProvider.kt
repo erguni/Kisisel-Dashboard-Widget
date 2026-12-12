@@ -90,7 +90,7 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             views.setTextViewTextSize(R.id.tv_weather_desc, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
             views.setTextViewTextSize(R.id.tc_clock, android.util.TypedValue.COMPLEX_UNIT_SP, sp(46f))
             views.setTextViewTextSize(R.id.tc_date, android.util.TypedValue.COMPLEX_UNIT_SP, sp(13f))
-            views.setTextViewTextSize(R.id.tv_month_title, android.util.TypedValue.COMPLEX_UNIT_SP, sp(12f))
+            views.setTextViewTextSize(R.id.tv_month_title, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
             views.setTextViewTextSize(R.id.tv_calendar_grid, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
             views.setTextViewTextSize(R.id.tv_events_header, android.util.TypedValue.COMPLEX_UNIT_SP, sp(12f))
             val isDark = prefs.getString("widget_theme", "light") == "dark"
@@ -233,8 +233,16 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             }
             views.setOnClickPendingIntent(R.id.storage_cell, detailPending("storage", 105))
             views.setOnClickPendingIntent(R.id.ram_cell, detailPending("ram", 106))
-            views.setOnClickPendingIntent(R.id.temp_cell, detailPending("weather", 107))
-            views.setOnClickPendingIntent(R.id.box_weather, detailPending("weather", 108))
+            views.setOnClickPendingIntent(R.id.temp_cell, detailPending("ram", 107))
+
+            val weatherIntent = context.packageManager.getLaunchIntentForPackage("com.sec.android.daemonapp")
+                ?: context.packageManager.getLaunchIntentForPackage("com.google.android.apps.weather")
+                ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=weather"))
+            val weatherPending = PendingIntent.getActivity(
+                context, 108, weatherIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.box_weather, weatherPending)
 
             manager.updateAppWidget(widgetId, views)
         }

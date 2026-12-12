@@ -8,6 +8,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.StatFs
@@ -25,6 +28,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
@@ -33,6 +37,7 @@ class MainActivity : ComponentActivity() {
     private val preferences by lazy { getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE) }
     private lateinit var notificationStatus: TextView
     private lateinit var calendarStatus: TextView
+    private lateinit var locationStatus: TextView
     private lateinit var paletteOptions: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,8 +60,69 @@ class MainActivity : ComponentActivity() {
         if (detailSection == null) {
             refreshPermissionStatus()
             renderPaletteOptions()
+            if (hasLocationPermission()) requestWeatherLocation()
         }
     }
+
+    private fun enqueueWeatherRefresh() {
+        WorkManager.getInstance(this).enqueue(OneTimeWorkRequestBuilder<WeatherWorker>().build())
+    }
+
+    private fun requestWeatherLocation() {
+        val locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
+        val hasFineLocation = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val providers = if (hasFineLocation) {
+            listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+        } else {
+            listOf(LocationManager.NETWORK_PROVIDER)
+        }
+        val provider = providers.firstOrNull {
+            runCatching { locationManager.isProviderEnabled(it) }.getOrDefault(false)
+        }
+        if (provider == null) {
+            locationStatus.text = "Konum hizmeti kapalı. Telefon ayarlarından açıp tekrar deneyin."
+            return
+        }
+
+        locationStatus.text = "Konum alınıyor…"
+        val cached = runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                locationManager.getCurrentLocation(provider, null, mainExecutor) { location ->
+                    saveWeatherLocation(location ?: cached)
+                }
+            }.onFailure {
+                saveWeatherLocation(cached)
+            }
+        } else {
+            saveWeatherLocation(cached)
+        }
+    }
+
+    private fun saveWeatherLocation(location: Location?) {
+        if (location == null) {
+            locationStatus.text = "Konum alınamadı. Konum hizmetini açıp tekrar deneyin."
+            return
+        }
+        preferences.edit()
+            .putString("weather_latitude", location.latitude.toString())
+            .putString("weather_longitude", location.longitude.toString())
+            .putString(
+                "weather_location",
+                String.format(java.util.Locale.getDefault(), "Konum: %.3f, %.3f", location.latitude, location.longitude)
+            )
+            .apply()
+        refreshPermissionStatus()
+        enqueueWeatherRefresh()
+    }
+
+    private fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
 
     override fun onResume() {
         super.onResume()
@@ -75,6 +141,11 @@ class MainActivity : ComponentActivity() {
         if (requestCode == REQUEST_CALENDAR) {
             refreshPermissionStatus()
             refreshAllWidgets()
+        } else if (requestCode == REQUEST_LOCATION) {
+            refreshPermissionStatus()
+            if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
+                requestWeatherLocation()
+            }
         }
     }
 
@@ -141,6 +212,15 @@ class MainActivity : ComponentActivity() {
                 refreshPermissionStatus()
             }
         })
+        locationStatus = text("", 14, Color.rgb(65, 74, 88), false, dp(12))
+        access.addView(locationStatus)
+        access.addView(button("Bulunduğum yerin hava durumu için konum izni ver") {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION),
+                REQUEST_LOCATION
+            )
+        })
 
         val widgetGuide = section(content, "Widget'ı ana ekrana ekle", "Ana ekranda boş bir alana basılı tut → Widget'lar → Kişisel Dashboard → widget'ı seçip ekle.")
         widgetGuide.addView(text("Widget ekledikten sonra boyutunu sürükleyerek ayarlayabilirsin.", 14,
@@ -163,7 +243,7 @@ class MainActivity : ComponentActivity() {
 
         val (title, subtitle) = when (section) {
             "storage" -> "Depolama" to "Dahili depolama kullanımının cihazdan alınan özeti."
-            "ram" -> "RAM" to "Bellek kullanımı; gereksiz arka plan uygulamaları cihaz ayarlarından yönetilebilir."
+            "ram" -> "RAM Optimizasyonu" to "Bellek durumu ve cihazın arka plan uygulaması optimizasyon ayarları."
             else -> "Hava Durumu" to "Widget için kaydedilen hava durumu bilgileri."
         }
         content.addView(text(title, 28, Color.rgb(25, 34, 52), true))
@@ -201,11 +281,20 @@ class MainActivity : ComponentActivity() {
                 card.addView(button("Pil ve arka plan uygulama ayarları") {
                     startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
                 })
+                card.addView(button("Cihaz bakımını / optimizasyonu aç") {
+                    val deviceCare = packageManager.getLaunchIntentForPackage("com.samsung.android.lool")
+                        ?: packageManager.getLaunchIntentForPackage("com.samsung.android.sm")
+                        ?: Intent(Settings.ACTION_APPLICATION_SETTINGS)
+                    startActivity(deviceCare)
+                })
             }
             else -> {
                 card.addView(detailRow("Sıcaklık", preferences.getString("weather_val", "24°C ☀️") ?: "24°C"))
                 card.addView(detailRow("Durum", preferences.getString("weather_desc", "Güneşli") ?: "Güneşli"))
-                card.addView(text("Konum: İzmir koordinatları", 14, Color.rgb(65, 74, 88), false, dp(8)))
+                card.addView(text(
+                    preferences.getString("weather_location", "Konum izni verildiğinde bulunduğun yer") ?: "",
+                    14, Color.rgb(65, 74, 88), false, dp(8)
+                ))
                 card.addView(button("Widget'ı şimdi yenile") { refreshAllWidgets() })
             }
         }
@@ -298,6 +387,11 @@ class MainActivity : ComponentActivity() {
         } else {
             "⚠️ Etkinlikleri göstermek için takvim izni gerekiyor."
         }
+        locationStatus.text = if (hasLocationPermission()) {
+            "✅ Konum izni açık. ${preferences.getString("weather_location", "Konum henüz alınmadı")}"
+        } else {
+            "⚠️ Yerel hava durumu için konum izni gerekli."
+        }
     }
 
     private fun refreshAllWidgets() {
@@ -341,6 +435,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_DETAIL_SECTION = "detail_section"
         private const val REQUEST_CALENDAR = 1001
+        private const val REQUEST_LOCATION = 1002
         private const val PREFERENCES_NAME = "wa_widget_prefs"
         private const val KEY_ACCENT = "widget_accent"
         private const val KEY_THEME = "widget_theme"
