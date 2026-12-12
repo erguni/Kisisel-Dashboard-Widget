@@ -319,7 +319,11 @@ class DashboardWidgetProvider : AppWidgetProvider() {
         }
 
         private fun buildMonthGrid(now: Calendar, showToday: Boolean): String {
-            val sb = StringBuilder(" P   S   Ç   P   C   C   P\n")
+            val weekdays = listOf("Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa")
+            val sb = StringBuilder().apply {
+                weekdays.forEach { append(" $it ") }
+                append('\n')
+            }
             val tempCal = now.clone() as Calendar
             val today = now.get(Calendar.DAY_OF_MONTH)
             tempCal.set(Calendar.DAY_OF_MONTH, 1)
@@ -329,8 +333,8 @@ class DashboardWidgetProvider : AppWidgetProvider() {
 
             for (i in 0 until firstDayOfWeek) sb.append("    ")
             for (day in 1..maxDays) {
-                if (showToday && day == today) sb.append(String.format("[%2d]", day))
-                else sb.append(String.format(" %2d ", day))
+                if (showToday && day == today) sb.append(String.format(Locale.ROOT, "[%02d]", day))
+                else sb.append(String.format(Locale.ROOT, " %02d ", day))
                 if ((firstDayOfWeek + day) % 7 == 0) sb.append("\n")
             }
             return sb.toString()
