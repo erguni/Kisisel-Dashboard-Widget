@@ -91,7 +91,34 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             views.setTextViewTextSize(R.id.tc_clock, android.util.TypedValue.COMPLEX_UNIT_SP, sp(46f))
             views.setTextViewTextSize(R.id.tc_date, android.util.TypedValue.COMPLEX_UNIT_SP, sp(13f))
             views.setTextViewTextSize(R.id.tv_month_title, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
-            views.setTextViewTextSize(R.id.tv_calendar_grid, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
+            val weekdayIds = intArrayOf(
+                R.id.calendar_weekday_1, R.id.calendar_weekday_2, R.id.calendar_weekday_3,
+                R.id.calendar_weekday_4, R.id.calendar_weekday_5, R.id.calendar_weekday_6,
+                R.id.calendar_weekday_7
+            )
+            val calendarDayIds = intArrayOf(
+                R.id.calendar_day_1, R.id.calendar_day_2, R.id.calendar_day_3,
+                R.id.calendar_day_4, R.id.calendar_day_5, R.id.calendar_day_6,
+                R.id.calendar_day_7, R.id.calendar_day_8, R.id.calendar_day_9,
+                R.id.calendar_day_10, R.id.calendar_day_11, R.id.calendar_day_12,
+                R.id.calendar_day_13, R.id.calendar_day_14, R.id.calendar_day_15,
+                R.id.calendar_day_16, R.id.calendar_day_17, R.id.calendar_day_18,
+                R.id.calendar_day_19, R.id.calendar_day_20, R.id.calendar_day_21,
+                R.id.calendar_day_22, R.id.calendar_day_23, R.id.calendar_day_24,
+                R.id.calendar_day_25, R.id.calendar_day_26, R.id.calendar_day_27,
+                R.id.calendar_day_28, R.id.calendar_day_29, R.id.calendar_day_30,
+                R.id.calendar_day_31, R.id.calendar_day_32, R.id.calendar_day_33,
+                R.id.calendar_day_34, R.id.calendar_day_35, R.id.calendar_day_36,
+                R.id.calendar_day_37, R.id.calendar_day_38, R.id.calendar_day_39,
+                R.id.calendar_day_40, R.id.calendar_day_41, R.id.calendar_day_42
+            )
+            val calendarWeekIds = intArrayOf(
+                R.id.calendar_week_1, R.id.calendar_week_2, R.id.calendar_week_3,
+                R.id.calendar_week_4, R.id.calendar_week_5, R.id.calendar_week_6
+            )
+            (weekdayIds + calendarDayIds).forEach {
+                views.setTextViewTextSize(it, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
+            }
             views.setTextViewTextSize(R.id.tv_events_header, android.util.TypedValue.COMPLEX_UNIT_SP, sp(12f))
             val isDark = prefs.getString("widget_theme", "light") == "dark"
             val isRounded = prefs.getString("widget_shape", "rounded") == "rounded"
@@ -128,7 +155,7 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             }
             listOf(
                 R.id.tv_storage_val, R.id.tv_ram_val, R.id.tv_temp_val,
-                R.id.tv_battery, R.id.tv_calendar_grid, R.id.tc_clock,
+                R.id.tv_battery, R.id.tc_clock,
                 R.id.tv_storage_label, R.id.tv_ram_label, R.id.tv_temp_label,
                 R.id.tv_weather_val
             ).forEach { views.setTextColor(it, primaryTextColor) }
@@ -136,6 +163,8 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             listOf(R.id.tv_month_title, R.id.tc_date, R.id.tv_events_header).forEach {
                 views.setTextColor(it, accentColor)
             }
+            weekdayIds.forEach { views.setTextColor(it, secondaryTextColor) }
+            calendarDayIds.forEach { views.setTextColor(it, primaryTextColor) }
 
             views.setViewVisibility(
                 R.id.top_battery_bar,
@@ -220,10 +249,31 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             val monthFormat = SimpleDateFormat("MMMM yyyy", Locale("tr"))
             views.setTextViewText(R.id.tv_month_title,
                 monthFormat.format(cal.time).replaceFirstChar { it.uppercase() })
-            views.setTextViewText(
-                R.id.tv_calendar_grid,
-                buildMonthGrid(cal, prefs.getInt(KEY_MONTH_OFFSET, 0) == 0)
-            )
+            val firstDayOfWeek = (cal.clone() as Calendar).apply {
+                set(Calendar.DAY_OF_MONTH, 1)
+            }.let { ((it.get(Calendar.DAY_OF_WEEK) + 5) % 7) }
+            val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+            val today = cal.get(Calendar.DAY_OF_MONTH)
+            for (index in calendarDayIds.indices) {
+                val day = index - firstDayOfWeek + 1
+                val isVisible = day in 1..daysInMonth
+                views.setViewVisibility(
+                    calendarDayIds[index],
+                    if (isVisible) android.view.View.VISIBLE else android.view.View.INVISIBLE
+                )
+                if (isVisible) views.setTextViewText(calendarDayIds[index], day.toString())
+                if (isVisible && prefs.getInt(KEY_MONTH_OFFSET, 0) == 0 && day == today) {
+                    views.setTextColor(calendarDayIds[index], accentColor)
+                }
+            }
+            calendarWeekIds.forEachIndexed { index, weekId ->
+                val firstIndex = index * 7
+                views.setViewVisibility(
+                    weekId,
+                    if (firstIndex < firstDayOfWeek + daysInMonth) android.view.View.VISIBLE
+                    else android.view.View.GONE
+                )
+            }
 
             val prevPending = PendingIntent.getBroadcast(
                 context, 201,
@@ -318,26 +368,5 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             manager.updateAppWidget(widgetId, views)
         }
 
-        private fun buildMonthGrid(now: Calendar, showToday: Boolean): String {
-            val weekdays = listOf("Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa")
-            val sb = StringBuilder().apply {
-                weekdays.forEach { append(" $it ") }
-                append('\n')
-            }
-            val tempCal = now.clone() as Calendar
-            val today = now.get(Calendar.DAY_OF_MONTH)
-            tempCal.set(Calendar.DAY_OF_MONTH, 1)
-
-            val firstDayOfWeek = (tempCal.get(Calendar.DAY_OF_WEEK) + 5) % 7
-            val maxDays = tempCal.getActualMaximum(Calendar.DAY_OF_MONTH)
-
-            for (i in 0 until firstDayOfWeek) sb.append("    ")
-            for (day in 1..maxDays) {
-                if (showToday && day == today) sb.append(String.format(Locale.ROOT, "[%02d]", day))
-                else sb.append(String.format(Locale.ROOT, " %02d ", day))
-                if ((firstDayOfWeek + day) % 7 == 0) sb.append("\n")
-            }
-            return sb.toString()
-        }
     }
 }
