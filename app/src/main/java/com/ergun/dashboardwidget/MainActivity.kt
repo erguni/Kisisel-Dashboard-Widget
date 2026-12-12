@@ -1,6 +1,7 @@
 package com.ergun.dashboardwidget
 
 import android.Manifest
+import android.app.ActivityManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -8,6 +9,8 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Environment
+import android.os.StatFs
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -35,6 +38,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val detailSection = intent.getStringExtra(EXTRA_DETAIL_SECTION)
+
         val weatherRequest = PeriodicWorkRequestBuilder<WeatherWorker>(30, TimeUnit.MINUTES).build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "weather_refresh",
@@ -42,10 +47,15 @@ class MainActivity : ComponentActivity() {
             weatherRequest
         )
 
-        setContentView(createSettingsScreen())
+        setContentView(
+            if (detailSection == null) createSettingsScreen()
+            else createDetailScreen(detailSection)
+        )
         refreshAllWidgets()
-        refreshPermissionStatus()
-        renderPaletteOptions()
+        if (detailSection == null) {
+            refreshPermissionStatus()
+            renderPaletteOptions()
+        }
     }
 
     override fun onResume() {
@@ -138,6 +148,84 @@ class MainActivity : ComponentActivity() {
 
         content.addView(button("Widget'ı şimdi yenile") { refreshAllWidgets() })
         return scrollView
+    }
+
+    private fun createDetailScreen(section: String): View {
+        val scrollView = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(244, 246, 250))
+            isFillViewport = true
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(28), dp(20), dp(28))
+        }
+        scrollView.addView(content)
+
+        val (title, subtitle) = when (section) {
+            "storage" -> "Depolama" to "Dahili depolama kullanımının cihazdan alınan özeti."
+            "ram" -> "RAM" to "Bellek kullanımı; gereksiz arka plan uygulamaları cihaz ayarlarından yönetilebilir."
+            else -> "Hava Durumu" to "Widget için kaydedilen hava durumu bilgileri."
+        }
+        content.addView(text(title, 28, Color.rgb(25, 34, 52), true))
+        content.addView(text(subtitle, 15, Color.rgb(91, 101, 117), false, dp(6)))
+        val card = section(content, title, "")
+
+        when (section) {
+            "storage" -> {
+                val stat = StatFs(Environment.getDataDirectory().path)
+                val total = stat.blockSizeLong * stat.blockCountLong
+                val free = stat.blockSizeLong * stat.availableBlocksLong
+                val used = (total - free).coerceAtLeast(0L)
+                val usedPercent = if (total > 0) (used * 100 / total).toInt() else 0
+                card.addView(detailRow("Toplam", formatBytes(total)))
+                card.addView(detailRow("Kullanılan", "${formatBytes(used)} — %$usedPercent"))
+                card.addView(detailRow("Boş", formatBytes(free)))
+                card.addView(button("Depolama ayarlarını aç") {
+                    startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
+                })
+            }
+            "ram" -> {
+                val actManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+                val memInfo = ActivityManager.MemoryInfo()
+                actManager.getMemoryInfo(memInfo)
+                val used = (memInfo.totalMem - memInfo.availMem).coerceAtLeast(0L)
+                val usedPercent = if (memInfo.totalMem > 0) (used * 100 / memInfo.totalMem).toInt() else 0
+                card.addView(detailRow("Toplam RAM", formatBytes(memInfo.totalMem)))
+                card.addView(detailRow("Kullanılan", "${formatBytes(used)} — %$usedPercent"))
+                card.addView(detailRow("Boş RAM", formatBytes(memInfo.availMem)))
+                card.addView(button("RAM ve uygulama ayarlarını aç") {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = android.net.Uri.parse("package:$packageName")
+                    })
+                })
+                card.addView(button("Pil ve arka plan uygulama ayarları") {
+                    startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
+                })
+            }
+            else -> {
+                card.addView(detailRow("Sıcaklık", preferences.getString("weather_val", "24°C ☀️") ?: "24°C"))
+                card.addView(detailRow("Durum", preferences.getString("weather_desc", "Güneşli") ?: "Güneşli"))
+                card.addView(text("Konum: İzmir koordinatları", 14, Color.rgb(65, 74, 88), false, dp(8)))
+                card.addView(button("Widget'ı şimdi yenile") { refreshAllWidgets() })
+            }
+        }
+
+        content.addView(button("Ayarlara dön") { finish() })
+        return scrollView
+    }
+
+    private fun detailRow(label: String, value: String): TextView =
+        text("$label\n$value", 16, Color.rgb(45, 54, 68), true, dp(10))
+
+    private fun formatBytes(bytes: Long): String {
+        val units = arrayOf("B", "KB", "MB", "GB", "TB")
+        var value = bytes.toDouble()
+        var unit = 0
+        while (value >= 1024 && unit < units.lastIndex) {
+            value /= 1024
+            unit++
+        }
+        return "%.1f %s".format(value, units[unit])
     }
 
     private fun section(parent: LinearLayout, title: String, description: String): LinearLayout {
@@ -251,6 +339,7 @@ class MainActivity : ComponentActivity() {
     private data class Palette(val key: String, val label: String, val color: Int)
 
     companion object {
+        const val EXTRA_DETAIL_SECTION = "detail_section"
         private const val REQUEST_CALENDAR = 1001
         private const val PREFERENCES_NAME = "wa_widget_prefs"
         private const val KEY_ACCENT = "widget_accent"

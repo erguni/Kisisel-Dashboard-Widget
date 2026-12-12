@@ -33,6 +33,18 @@ class DashboardWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
+        if (intent.action == ACTION_MONTH_PREV || intent.action == ACTION_MONTH_NEXT) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val offset = prefs.getInt(KEY_MONTH_OFFSET, 0)
+            val delta = if (intent.action == ACTION_MONTH_NEXT) 1 else -1
+            prefs.edit().putInt(KEY_MONTH_OFFSET, offset + delta).apply()
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                android.content.ComponentName(context, DashboardWidgetProvider::class.java)
+            )
+            ids.forEach { updateWidget(context, manager, it) }
+            return
+        }
         if (intent.action == ACTION_OPEN_EVENT) {
             val eventId = intent.getLongExtra("event_id", -1L)
             val calIntent = if (eventId > 0L) {
@@ -52,10 +64,37 @@ class DashboardWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_OPEN_EVENT = "com.ergun.dashboardwidget.ACTION_OPEN_EVENT"
+        const val ACTION_MONTH_PREV = "com.ergun.dashboardwidget.ACTION_MONTH_PREV"
+        const val ACTION_MONTH_NEXT = "com.ergun.dashboardwidget.ACTION_MONTH_NEXT"
+        private const val PREFS_NAME = "wa_widget_prefs"
+        private const val KEY_MONTH_OFFSET = "calendar_month_offset"
 
         fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
             val views = RemoteViews(context.packageName, R.layout.widget_dashboard)
             val prefs = context.getSharedPreferences("wa_widget_prefs", Context.MODE_PRIVATE)
+            val options = manager.getAppWidgetOptions(widgetId)
+            val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 320)
+            val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 280)
+            val scale = ((minOf(widthDp / 320f, heightDp / 280f)).coerceIn(0.72f, 1.45f))
+            fun sp(base: Float): Float = (base * scale)
+            fun dp(base: Int): Int = (base * context.resources.displayMetrics.density * scale).toInt()
+
+            views.setViewPadding(R.id.widget_root, dp(10), dp(10), dp(10), dp(10))
+            views.setTextViewTextSize(R.id.tv_battery, android.util.TypedValue.COMPLEX_UNIT_SP, sp(12f))
+            views.setTextViewTextSize(R.id.tv_storage_val, android.util.TypedValue.COMPLEX_UNIT_SP, sp(17f))
+            views.setTextViewTextSize(R.id.tv_storage_label, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
+            views.setTextViewTextSize(R.id.tv_ram_val, android.util.TypedValue.COMPLEX_UNIT_SP, sp(17f))
+            views.setTextViewTextSize(R.id.tv_ram_label, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
+            views.setTextViewTextSize(R.id.tv_temp_val, android.util.TypedValue.COMPLEX_UNIT_SP, sp(17f))
+            views.setTextViewTextSize(R.id.tv_temp_label, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
+            views.setTextViewTextSize(R.id.tv_weather_val, android.util.TypedValue.COMPLEX_UNIT_SP, sp(17f))
+            views.setTextViewTextSize(R.id.tv_weather_desc, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
+            views.setTextViewTextSize(R.id.tc_clock, android.util.TypedValue.COMPLEX_UNIT_SP, sp(46f))
+            views.setTextViewTextSize(R.id.tc_date, android.util.TypedValue.COMPLEX_UNIT_SP, sp(13f))
+            views.setTextViewTextSize(R.id.tv_month_title, android.util.TypedValue.COMPLEX_UNIT_SP, sp(12f))
+            views.setTextViewTextSize(R.id.tv_calendar_grid, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
+            views.setTextViewTextSize(R.id.tv_events_header, android.util.TypedValue.COMPLEX_UNIT_SP, sp(12f))
+            views.setTextViewTextSize(R.id.tv_wa_header, android.util.TypedValue.COMPLEX_UNIT_SP, sp(11f))
             val isDark = prefs.getString("widget_theme", "light") == "dark"
             val isRounded = prefs.getString("widget_shape", "rounded") == "rounded"
             val accentColor = when (prefs.getString("widget_accent", "blue")) {
@@ -109,12 +148,27 @@ class DashboardWidgetProvider : AppWidgetProvider() {
 
             // 2. Takvim Ay Izgarası
             val cal = Calendar.getInstance(Locale("tr"))
+            cal.add(Calendar.MONTH, prefs.getInt(KEY_MONTH_OFFSET, 0))
             val monthFormat = SimpleDateFormat("MMMM yyyy", Locale("tr"))
+            views.setTextViewText(R.id.tv_month_title,
+                monthFormat.format(cal.time).replaceFirstChar { it.uppercase() })
             views.setTextViewText(
-                R.id.tv_month_title,
-                "◀  ${monthFormat.format(cal.time).replaceFirstChar { it.uppercase() }}  ▶"
+                R.id.tv_calendar_grid,
+                buildMonthGrid(cal, prefs.getInt(KEY_MONTH_OFFSET, 0) == 0)
             )
-            views.setTextViewText(R.id.tv_calendar_grid, buildMonthGrid(cal))
+
+            val prevPending = PendingIntent.getBroadcast(
+                context, 201,
+                Intent(context, DashboardWidgetProvider::class.java).setAction(ACTION_MONTH_PREV),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val nextPending = PendingIntent.getBroadcast(
+                context, 202,
+                Intent(context, DashboardWidgetProvider::class.java).setAction(ACTION_MONTH_NEXT),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.tv_month_prev, prevPending)
+            views.setOnClickPendingIntent(R.id.tv_month_next, nextPending)
 
             // 3. Kaydırılabilir WhatsApp Listesi Bağlantısı
             val waServiceIntent = Intent(context, WhatsAppListService::class.java).apply {
@@ -170,18 +224,26 @@ class DashboardWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.box_calendar, calPending)
             views.setOnClickPendingIntent(R.id.tv_events_header, calPending)
 
-            // 7. Üst İstatistik Barına Dokununca Cihaz Bakımı / Ayarları Aç
-            val settingsIntent = Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
-            val settingsPending = PendingIntent.getActivity(
-                context, 105, settingsIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.top_stats_bar, settingsPending)
+            // 7. Üst kartlara dokununca uygulamada ayrıntı ekranını aç
+            fun detailPending(section: String, requestCode: Int): PendingIntent {
+                val detailIntent = Intent(context, MainActivity::class.java).apply {
+                    putExtra(MainActivity.EXTRA_DETAIL_SECTION, section)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                return PendingIntent.getActivity(
+                    context, requestCode, detailIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
+            views.setOnClickPendingIntent(R.id.storage_cell, detailPending("storage", 105))
+            views.setOnClickPendingIntent(R.id.ram_cell, detailPending("ram", 106))
+            views.setOnClickPendingIntent(R.id.temp_cell, detailPending("weather", 107))
+            views.setOnClickPendingIntent(R.id.box_weather, detailPending("weather", 108))
 
             manager.updateAppWidget(widgetId, views)
         }
 
-        private fun buildMonthGrid(now: Calendar): String {
+        private fun buildMonthGrid(now: Calendar, showToday: Boolean): String {
             val sb = StringBuilder(" P   S   Ç   P   C   C   P\n")
             val tempCal = now.clone() as Calendar
             val today = now.get(Calendar.DAY_OF_MONTH)
@@ -192,7 +254,7 @@ class DashboardWidgetProvider : AppWidgetProvider() {
 
             for (i in 0 until firstDayOfWeek) sb.append("    ")
             for (day in 1..maxDays) {
-                if (day == today) sb.append(String.format("[%2d]", day))
+                if (showToday && day == today) sb.append(String.format("[%2d]", day))
                 else sb.append(String.format(" %2d ", day))
                 if ((firstDayOfWeek + day) % 7 == 0) sb.append("\n")
             }
