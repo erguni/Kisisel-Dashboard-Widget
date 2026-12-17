@@ -1,0 +1,7 @@
+{
+  "name": "Kişisel Dashboard",
+  "description": "Hava durumu, takvim, saat, sistem durumu ve WhatsApp/Gmail bildirimlerini tek bir özelleştirilebilir panelde sunan kişisel dashboard uygulaması.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
